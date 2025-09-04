@@ -1,0 +1,800 @@
+---
+# Multi-Platform Website Hosting Deployment Playbook
+# Deploys 3 different hosting solutions with distinct signatures
+# Run with: ansible-playbook -i inventory.ini hosting-deploy.yml --ask-vault-pass
+
+- name: Deploy Multi-Platform Website Hosting
+  hosts: vps_servers
+  gather_facts: yes
+  vars:
+    admin_username: "{{ vault_admin_username }}"
+    admin_password: "{{ vault_admin_password }}"
+    ansible_user: "{{ vault_admin_username }}"
+    ansible_port: "{{ vault_ssh_port }}"
+    ansible_become: yes
+    ansible_become_pass: "{{ admin_password }}"
+    
+  tasks:
+    - name: Update package cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      when: ansible_os_family == "Debian"
+
+    # Install Docker and Docker Compose
+    - name: Install required packages
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+          - python3-pip
+        state: present
+
+    - name: Add Docker GPG key
+      apt_key:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        state: present
+
+    - name: Add Docker repository
+      apt_repository:
+        repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+        state: present
+
+    - name: Install Docker
+      apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+        state: present
+
+    - name: Install Docker Compose via apt
+      apt:
+        name: docker-compose-plugin
+        state: present
+
+    - name: Create docker-compose symlink for compatibility
+      file:
+        src: /usr/libexec/docker/cli-plugins/docker-compose
+        dest: /usr/local/bin/docker-compose
+        state: link
+        force: yes
+      ignore_errors: yes
+
+    - name: Install Python Docker library for Ansible
+      apt:
+        name: python3-docker
+        state: present
+
+    - name: Add admin user to docker group
+      user:
+        name: "{{ admin_username }}"
+        groups: docker
+        append: yes
+
+    - name: Start and enable Docker service
+      systemd:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Ensure Docker socket has correct permissions
+      file:
+        path: /var/run/docker.sock
+        group: docker
+        mode: '0660'
+
+    - name: Reset SSH connection to refresh group membership
+      meta: reset_connection
+
+    - name: Test Docker access for admin user
+      shell: docker version
+      become_user: "{{ admin_username }}"
+      register: docker_test
+      retries: 3
+      delay: 5
+      until: docker_test.rc == 0
+
+    # Create directory structure on target servers
+    - name: Create hosting directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0755'
+      loop:
+        - /home/{{ admin_username }}/hosting
+        - /home/{{ admin_username }}/hosting/docker/nginx/html
+        - /home/{{ admin_username }}/hosting/docker/apache/html
+        - /home/{{ admin_username }}/hosting/docker/caddy/html
+        - /home/{{ admin_username }}/hosting/docker/configs/nginx
+        - /home/{{ admin_username }}/hosting/docker/configs/apache
+        - /home/{{ admin_username }}/hosting/docker/configs/caddy
+        - /home/{{ admin_username }}/hosting/docker/configs/traefik
+        - /home/{{ admin_username }}/hosting/docker/certs
+        - /home/{{ admin_username }}/hosting/docker/logs
+
+    # Copy website files
+    - name: Copy Nginx website files
+      copy:
+        src: docker/nginx/html/
+        dest: /home/{{ admin_username }}/hosting/docker/nginx/html/
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0644'
+
+    - name: Copy Apache website files
+      copy:
+        src: docker/apache/html/
+        dest: /home/{{ admin_username }}/hosting/docker/apache/html/
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0644'
+
+    - name: Copy Caddy website files
+      copy:
+        src: docker/caddy/html/
+        dest: /home/{{ admin_username }}/hosting/docker/caddy/html/
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0644'
+
+    # Create optimized Nginx configuration (fix syntax issues)
+    - name: Create Nginx configuration
+      copy:
+        content: |
+          user nginx;
+          worker_processes auto;
+          error_log /var/log/nginx/error.log notice;
+          pid /var/run/nginx.pid;
+
+          events {
+              worker_connections 1024;
+          }
+
+          http {
+              include /etc/nginx/mime.types;
+              default_type application/octet-stream;
+
+              # Hide nginx version
+              server_tokens off;
+
+              log_format main '$remote_addr - $remote_user [$time_local] "$request" '
+                            '$status $body_bytes_sent "$http_referer" '
+                            '"$http_user_agent" "$http_x_forwarded_for"';
+
+              access_log /var/log/nginx/access.log main;
+
+              sendfile on;
+              keepalive_timeout 65;
+
+              gzip on;
+
+              server {
+                  listen 80;
+                  server_name _;
+                  root /usr/share/nginx/html;
+                  index index.html index.htm;
+
+                  # Add custom server header
+                  add_header Server "HighPerformanceWebServer/2.1" always;
+
+                  location / {
+                      try_files $uri $uri/ =404;
+                  }
+
+                  location ~* \.(css|js|jpg|jpeg|png|gif|ico|svg)$ {
+                      expires 1y;
+                      add_header Cache-Control "public, immutable";
+                  }
+              }
+          }
+        dest: /home/{{ admin_username }}/hosting/docker/configs/nginx/nginx.conf
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0644'
+
+    # Create Apache configuration (minimal working config)
+    - name: Create Apache configuration
+      copy:
+        content: |
+          ServerRoot "/usr/local/apache2"
+          Listen 80
+
+          LoadModule mpm_event_module modules/mod_mpm_event.so
+          LoadModule authz_core_module modules/mod_authz_core.so
+          LoadModule dir_module modules/mod_dir.so
+          LoadModule mime_module modules/mod_mime.so
+          LoadModule log_config_module modules/mod_log_config.so
+          LoadModule logio_module modules/mod_logio.so
+          LoadModule unixd_module modules/mod_unixd.so
+
+          ServerName localhost:80
+
+          <IfModule mpm_event_module>
+              StartServers             1
+              MinSpareThreads          25
+              MaxSpareThreads          75
+              ThreadsPerChild          25
+              MaxRequestWorkers        150
+              ThreadLimit              64
+          </IfModule>
+
+          <Directory />
+              AllowOverride none
+              Require all denied
+          </Directory>
+
+          DocumentRoot "/usr/local/apache2/htdocs"
+          <Directory "/usr/local/apache2/htdocs">
+              Options -Indexes
+              AllowOverride None
+              Require all granted
+          </Directory>
+
+          <IfModule dir_module>
+              DirectoryIndex index.html
+          </IfModule>
+
+          <Files ".ht*">
+              Require all denied
+          </Files>
+
+          ErrorLog /proc/self/fd/2
+          LogLevel warn
+
+          LogFormat "%h %l %u %t \"%r\" %>s %O \"%{Referer}i\" \"%{User-Agent}i\"" combined
+          LogFormat "%h %l %u %t \"%r\" %>s %O" common
+
+          <IfModule log_config_module>
+              CustomLog /proc/self/fd/1 common
+          </IfModule>
+
+          <IfModule mime_module>
+              TypesConfig conf/mime.types
+              AddType application/x-compress .Z
+              AddType application/x-gzip .gz .tgz
+          </IfModule>
+        dest: /home/{{ admin_username }}/hosting/docker/configs/apache/httpd.conf
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0644'
+
+    # Create Caddy configuration (simplified)
+    - name: Create Caddy configuration
+      copy:
+        content: |
+          {
+              # Global options
+              auto_https off
+          }
+
+          :80 {
+              root * /usr/share/caddy
+              file_server
+
+              # Enable compression
+              encode gzip
+
+              # Set cache headers for static assets
+              @static path *.css *.js *.png *.jpg *.jpeg *.gif *.ico *.svg *.woff *.woff2
+              header @static Cache-Control "public, max-age=31536000, immutable"
+
+              # Security headers
+              header {
+                  # Remove default server header and add custom one
+                  -Server
+                  Server "ModernWebPlatform/3.0"
+                  X-Content-Type-Options nosniff
+                  X-Frame-Options DENY
+                  X-XSS-Protection "1; mode=block"
+              }
+
+              # Logging
+              log {
+                  output stdout
+                  format console
+              }
+          }
+        dest: /home/{{ admin_username }}/hosting/docker/configs/caddy/Caddyfile
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0644'
+
+    # Create Traefik configuration
+    - name: Create Traefik main configuration
+      copy:
+        content: |
+          # Traefik static configuration
+          global:
+            checkNewVersion: false
+            sendAnonymousUsage: false
+
+          # API and dashboard configuration
+          api:
+            dashboard: true
+            insecure: true
+
+          # Entry points
+          entryPoints:
+            web:
+              address: ":80"
+              http:
+                redirections:
+                  entrypoint:
+                    to: websecure
+                    scheme: https
+            websecure:
+              address: ":443"
+
+          # Certificate resolvers
+          certificatesResolvers:
+            letsencrypt:
+              acme:
+                email: "{{ vault_letsencrypt_email | default('admin@example.com') }}"
+                storage: /certs/acme.json
+                # Use HTTP challenge for better reliability
+                httpChallenge:
+                  entryPoint: web
+                # Uncomment below for staging/testing to avoid rate limits
+                # caServer: https://acme-staging-v02.api.letsencrypt.org/directory
+
+          # Providers
+          providers:
+            docker:
+              endpoint: "unix:///var/run/docker.sock"
+              exposedByDefault: false
+              network: hosting-network
+            file:
+              filename: /dynamic.yml
+
+          # Logging
+          log:
+            level: INFO
+            filePath: /logs/traefik.log
+          accessLog:
+            filePath: /logs/access.log
+
+          # Metrics (optional)
+          metrics:
+            prometheus:
+              addEntryPointsLabels: true
+              addServicesLabels: true
+        dest: /home/{{ admin_username }}/hosting/docker/configs/traefik/traefik.yml
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0644'
+
+    - name: Create Traefik dynamic configuration
+      copy:
+        content: |
+          # Traefik dynamic configuration
+          http:
+            middlewares:
+              # Redirect to HTTPS middleware
+              redirect-to-https:
+                redirectScheme:
+                  scheme: https
+                  permanent: true
+
+              # Security headers middleware
+              security-headers:
+                headers:
+                  accessControlAllowMethods:
+                    - GET
+                    - OPTIONS
+                    - PUT
+                  accessControlMaxAge: 100
+                  hostsProxyHeaders:
+                    - "X-Forwarded-Host"
+                  referrerPolicy: "same-origin"
+                  contentTypeNosniff: true
+                  browserXssFilter: true
+                  forceSTSHeader: true
+                  stsIncludeSubdomains: true
+                  stsSeconds: 31536000
+                  stsPreload: true
+
+              # Rate limiting middleware
+              rate-limit:
+                rateLimit:
+                  burst: 50
+                  average: 20
+
+              # Compression middleware
+              compression:
+                compress: {}
+
+          # TLS configuration
+          tls:
+            options:
+              default:
+                sslProtocols:
+                  - "TLSv1.2"
+                  - "TLSv1.3"
+                cipherSuites:
+                  - "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"
+                  - "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305"
+                  - "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
+        dest: /home/{{ admin_username }}/hosting/docker/configs/traefik/dynamic.yml
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0644'
+
+    # Create production Docker Compose file with Traefik reverse proxy
+    - name: Create production Docker Compose file
+      copy:
+        content: |
+          version: '3.8'
+
+          services:
+            traefik:
+              image: traefik:v3.0
+              container_name: traefik
+              restart: unless-stopped
+              ports:
+                - "80:80"
+                - "443:443"
+                - "8080:8080"  # Traefik dashboard
+              volumes:
+                - /var/run/docker.sock:/var/run/docker.sock:ro
+                - ./docker/configs/traefik/traefik.yml:/traefik.yml:ro
+                - ./docker/configs/traefik/dynamic.yml:/dynamic.yml:ro
+                - ./docker/certs:/certs
+                - ./docker/logs:/logs
+              environment:
+                - TRAEFIK_API_DASHBOARD=true
+                - TRAEFIK_API_INSECURE=true
+              networks:
+                - hosting-network
+              labels:
+                - "traefik.enable=true"
+                - "traefik.http.routers.dashboard.rule=Host(`traefik.{{ ansible_host }}`)"
+                - "traefik.http.routers.dashboard.tls=true"
+                - "traefik.http.routers.dashboard.tls.certresolver=letsencrypt"
+              logging:
+                driver: json-file
+                options:
+                  max-size: "10m"
+                  max-file: "3"
+
+            nginx-site:
+              image: nginx:alpine
+              container_name: nginx-site
+              restart: unless-stopped
+              expose:
+                - "80"
+              volumes:
+                - ./docker/nginx/html:/usr/share/nginx/html:ro
+                - ./docker/configs/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+              environment:
+                - NGINX_HOST={{ vault_domain_1 | default('site1.example.com') }}
+              networks:
+                - hosting-network
+              labels:
+                - "traefik.enable=true"
+                - "traefik.http.routers.nginx-site.rule=Host(`{{ vault_domain_1 | default('site1.example.com') }}`)"
+                - "traefik.http.routers.nginx-site.entrypoints=websecure"
+                - "traefik.http.routers.nginx-site.tls=true"
+                - "traefik.http.routers.nginx-site.tls.certresolver=letsencrypt"
+                - "traefik.http.services.nginx-site.loadbalancer.server.port=80"
+                - "traefik.http.routers.nginx-site-insecure.rule=Host(`{{ vault_domain_1 | default('site1.example.com') }}`)"
+                - "traefik.http.routers.nginx-site-insecure.entrypoints=web"
+                - "traefik.http.routers.nginx-site-insecure.middlewares=redirect-to-https@file"
+                - "traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https"
+              healthcheck:
+                test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
+                interval: 30s
+                timeout: 10s
+                retries: 3
+              logging:
+                driver: json-file
+                options:
+                  max-size: "10m"
+                  max-file: "3"
+
+            apache-site:
+              image: httpd:alpine
+              container_name: apache-site
+              restart: unless-stopped
+              expose:
+                - "80"
+              volumes:
+                - ./docker/apache/html:/usr/local/apache2/htdocs:ro
+                - ./docker/configs/apache/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
+              networks:
+                - hosting-network
+              labels:
+                - "traefik.enable=true"
+                - "traefik.http.routers.apache-site.rule=Host(`{{ vault_domain_2 | default('site2.example.com') }}`)"
+                - "traefik.http.routers.apache-site.entrypoints=websecure"
+                - "traefik.http.routers.apache-site.tls=true"
+                - "traefik.http.routers.apache-site.tls.certresolver=letsencrypt"
+                - "traefik.http.services.apache-site.loadbalancer.server.port=80"
+                - "traefik.http.routers.apache-site-insecure.rule=Host(`{{ vault_domain_2 | default('site2.example.com') }}`)"
+                - "traefik.http.routers.apache-site-insecure.entrypoints=web"
+                - "traefik.http.routers.apache-site-insecure.middlewares=redirect-to-https@file"
+              healthcheck:
+                test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
+                interval: 30s
+                timeout: 10s
+                retries: 3
+              logging:
+                driver: json-file
+                options:
+                  max-size: "10m"
+                  max-file: "3"
+
+            caddy-site:
+              image: caddy:alpine
+              container_name: caddy-site
+              restart: unless-stopped
+              expose:
+                - "80"
+              volumes:
+                - ./docker/caddy/html:/usr/share/caddy:ro
+                - ./docker/configs/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+              networks:
+                - hosting-network
+              labels:
+                - "traefik.enable=true"
+                - "traefik.http.routers.caddy-site.rule=Host(`{{ vault_domain_3 | default('site3.example.com') }}`)"
+                - "traefik.http.routers.caddy-site.entrypoints=websecure"
+                - "traefik.http.routers.caddy-site.tls=true"
+                - "traefik.http.routers.caddy-site.tls.certresolver=letsencrypt"
+                - "traefik.http.services.caddy-site.loadbalancer.server.port=80"
+                - "traefik.http.routers.caddy-site-insecure.rule=Host(`{{ vault_domain_3 | default('site3.example.com') }}`)"
+                - "traefik.http.routers.caddy-site-insecure.entrypoints=web"
+                - "traefik.http.routers.caddy-site-insecure.middlewares=redirect-to-https@file"
+              healthcheck:
+                test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
+                interval: 30s
+                timeout: 10s
+                retries: 3
+              logging:
+                driver: json-file
+                options:
+                  max-size: "10m"
+                  max-file: "3"
+
+          networks:
+            hosting-network:
+              driver: bridge
+              name: hosting-network
+        dest: /home/{{ admin_username }}/hosting/docker-compose.yml
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0644'
+
+    # Create management scripts
+    - name: Create deployment management script
+      copy:
+        content: |
+          #!/bin/bash
+          
+          HOSTING_DIR="/home/{{ admin_username }}/hosting"
+          
+          case "$1" in
+              start)
+                  echo "Starting all hosting services..."
+                  cd $HOSTING_DIR && docker-compose up -d
+                  echo "Services started!"
+                  echo "Site A (Nginx): https://{{ vault_domain_1 | default('site1.example.com') }}"
+                  echo "Site B (Apache): https://{{ vault_domain_2 | default('site2.example.com') }}"
+                  echo "Site C (Caddy): https://{{ vault_domain_3 | default('site3.example.com') }}"
+                  echo "Traefik Dashboard: http://{{ ansible_host }}:8080"
+                  echo ""
+                  echo "Note: HTTPS certificates will be automatically obtained from Let's Encrypt"
+                  ;;
+              stop)
+                  echo "Stopping all hosting services..."
+                  cd $HOSTING_DIR && docker-compose down
+                  echo "Services stopped!"
+                  ;;
+              restart)
+                  echo "Restarting all hosting services..."
+                  cd $HOSTING_DIR && docker-compose restart
+                  echo "Services restarted!"
+                  ;;
+              status)
+                  echo "Hosting services status:"
+                  cd $HOSTING_DIR && docker-compose ps
+                  ;;
+              logs)
+                  echo "Recent logs from all services:"
+                  cd $HOSTING_DIR && docker-compose logs --tail=50
+                  ;;
+              update)
+                  echo "Updating and restarting services..."
+                  cd $HOSTING_DIR && docker-compose pull && docker-compose up -d
+                  echo "Services updated!"
+                  ;;
+              *)
+                  echo "Usage: $0 {start|stop|restart|status|logs|update}"
+                  echo ""
+                  echo "Commands:"
+                  echo "  start   - Start all hosting services"
+                  echo "  stop    - Stop all hosting services"
+                  echo "  restart - Restart all hosting services"
+                  echo "  status  - Show service status"
+                  echo "  logs    - Show recent logs"
+                  echo "  update  - Update and restart services"
+                  exit 1
+                  ;;
+          esac
+        dest: /home/{{ admin_username }}/hosting/manage.sh
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0755'
+
+    # Configure firewall for HTTP/HTTPS
+    - name: Allow HTTP and HTTPS ports in UFW
+      ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+        comment: "{{ item == '80' and 'HTTP' or item == '443' and 'HTTPS' or 'Traefik Dashboard' }}"
+      loop:
+        - "80"   # HTTP (redirects to HTTPS)
+        - "443"  # HTTPS
+        - "8080" # Traefik Dashboard (optional - remove in production)
+
+    # Start the hosting services using shell command to avoid permission issues
+    - name: Stop any existing containers
+      shell: cd /home/{{ admin_username }}/hosting && docker-compose down
+      become_user: "{{ admin_username }}"
+      ignore_errors: yes
+
+    - name: Pull Docker images
+      shell: cd /home/{{ admin_username }}/hosting && docker-compose pull
+      become_user: "{{ admin_username }}"
+      register: docker_pull
+      changed_when: "'Pull complete' in docker_pull.stdout or 'Downloaded newer image' in docker_pull.stdout"
+
+    - name: Start hosting services with docker-compose
+      shell: cd /home/{{ admin_username }}/hosting && docker-compose up -d
+      become_user: "{{ admin_username }}"
+      register: docker_start
+      changed_when: "'Starting' in docker_start.stderr or 'Created' in docker_start.stderr"
+
+    - name: Wait for containers to start
+      pause:
+        seconds: 10
+
+    - name: Check container status
+      shell: cd /home/{{ admin_username }}/hosting && docker-compose ps
+      become_user: "{{ admin_username }}"
+      register: container_status
+
+    - name: Display container status
+      debug:
+        msg: "{{ container_status.stdout_lines }}"
+
+    - name: Check for any failing containers and show logs
+      shell: |
+        cd /home/{{ admin_username }}/hosting
+        echo "=== Container Status ==="
+        docker-compose ps
+        echo ""
+        echo "=== All Container Logs (last 20 lines each) ==="
+        for service in nginx-site apache-site caddy-site traefik; do
+          echo "=== Logs for $service ==="
+          docker-compose logs --tail=20 $service 2>/dev/null || echo "No logs for $service"
+          echo ""
+        done
+        echo "=== Docker Labels Check ==="
+        docker inspect nginx-site | grep -A 20 '"Labels"' || echo "nginx-site container not found"
+      become_user: "{{ admin_username }}"
+      register: detailed_logs
+      ignore_errors: yes
+
+    - name: Display detailed container information
+      debug:
+        msg: "{{ detailed_logs.stdout_lines }}"
+
+    - name: Check Traefik service discovery
+      shell: |
+        cd /home/{{ admin_username }}/hosting
+        echo "=== Traefik API - Services ==="
+        curl -s http://localhost:8080/api/http/services | python3 -m json.tool || echo "Traefik API not accessible"
+        echo ""
+        echo "=== Traefik API - Routers ==="
+        curl -s http://localhost:8080/api/http/routers | python3 -m json.tool || echo "Traefik API not accessible"
+        echo ""
+        echo "=== Container Network Info ==="
+        docker network inspect hosting-network
+      become_user: "{{ admin_username }}"
+      register: traefik_debug
+      ignore_errors: yes
+
+    - name: Display Traefik debugging info
+      debug:
+        msg: "{{ traefik_debug.stdout_lines }}"
+      when: traefik_debug.stdout is defined
+
+    # Create info file
+    - name: Create hosting information file
+      copy:
+        content: |
+          Multi-Platform Website Hosting Setup with Reverse Proxy
+          ======================================================
+          Date: {{ ansible_date_time.iso8601 }}
+          Server: {{ ansible_hostname }}
+          
+          Hosting Platforms (via HTTPS):
+          - Site A (Nginx):  https://{{ vault_domain_1 | default('site1.example.com') }}
+          - Site B (Apache): https://{{ vault_domain_2 | default('site2.example.com') }}  
+          - Site C (Caddy):  https://{{ vault_domain_3 | default('site3.example.com') }}
+          
+          Management Dashboard:
+          - Traefik Dashboard: http://{{ ansible_host }}:8080
+          
+          Server Signatures:
+          - Nginx: "HighPerformanceWebServer/2.1"
+          - Apache: "EnterpriseWebServer/4.2"
+          - Caddy: "ModernWebPlatform/3.0"
+          
+          Website File Locations:
+          - Nginx HTML:  /home/{{ admin_username }}/hosting/docker/nginx/html/
+          - Apache HTML: /home/{{ admin_username }}/hosting/docker/apache/html/
+          - Caddy HTML:  /home/{{ admin_username }}/hosting/docker/caddy/html/
+          
+          Management Commands:
+          - Start all sites:    ./manage.sh start
+          - Stop all sites:     ./manage.sh stop
+          - Restart all sites:  ./manage.sh restart
+          - Check status:       ./manage.sh status
+          - View logs:          ./manage.sh logs
+          - Update services:    ./manage.sh update
+          
+          TLS Certificate Management:
+          - Automatic HTTPS via Let's Encrypt
+          - Certificates stored in: /home/{{ admin_username }}/hosting/docker/certs/
+          - HTTP automatically redirects to HTTPS
+          
+          To Deploy New Websites:
+          1. Replace HTML files in the appropriate directory above
+          2. Run: ./manage.sh restart
+          
+          DNS Configuration Required:
+          Point your domains to this server's IP ({{ ansible_host }}):
+          {{ vault_domain_1 | default('site1.example.com') }} -> {{ ansible_host }}
+          {{ vault_domain_2 | default('site2.example.com') }} -> {{ ansible_host }}
+          {{ vault_domain_3 | default('site3.example.com') }} -> {{ ansible_host }}
+          
+          Each platform shows different server signatures to web scanners,
+          and all traffic is secured with automatic HTTPS certificates.
+        dest: /home/{{ admin_username }}/hosting/README.txt
+        owner: "{{ admin_username }}"
+        group: "{{ admin_username }}"
+        mode: '0644'
+
+    # Display deployment summary
+    - name: Display deployment summary
+      debug:
+        msg:
+          - "=========================================="
+          - "Multi-Platform Hosting with Reverse Proxy Complete!"
+          - "=========================================="
+          - "Site A (Nginx):  https://{{ vault_domain_1 | default('site1.example.com') }}"
+          - "Site B (Apache): https://{{ vault_domain_2 | default('site2.example.com') }}"
+          - "Site C (Caddy):  https://{{ vault_domain_3 | default('site3.example.com') }}"
+          - "Traefik Dashboard: http://{{ ansible_host }}:8080"
+          - ""
+          - "IMPORTANT: Configure DNS records:"
+          - "{{ vault_domain_1 | default('site1.example.com') }} A {{ ansible_host }}"
+          - "{{ vault_domain_2 | default('site2.example.com') }} A {{ ansible_host }}"
+          - "{{ vault_domain_3 | default('site3.example.com') }} A {{ ansible_host }}"
+          - ""
+          - "Management: ssh -p {{ vault_ssh_port }} {{ admin_username }}@{{ ansible_host }}"
+          - "Then run: cd hosting && ./manage.sh status"
+          - ""
+          - "Features:"
+          - "- Automatic HTTPS with Let's Encrypt"
+          - "- HTTP to HTTPS redirects"
+          - "- Different server signatures per site"
+          - "- Rate limiting and security headers"

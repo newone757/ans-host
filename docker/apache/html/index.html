@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="French Hoops is the premier hub celebrating France's impact on the NBA. Explore player news, highlight videos, and a deep dive into the national pride of French basketball on the world stage.">
+    <meta name="keywords" content="French NBA players, France basketball, French national team, NBA news, basketball highlights, French athletes, national pride, sport, France">
+    <meta name="author" content="French Hoops">
+    <title>French Hoops | Celebrating National Pride in the NBA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            @apply bg-gray-950 text-gray-100;
+        }
+        .section-title {
+            @apply text-4xl sm:text-5xl font-extrabold mb-4 text-center text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-white to-red-500;
+        }
+        .btn-primary {
+            @apply bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-8 rounded-full shadow-lg transition-transform transform hover:scale-105 duration-300;
+        }
+        .card {
+            @apply bg-gray-900 rounded-2xl shadow-xl p-6 transition-transform transform hover:scale-105 duration-300;
+        }
+        .hover-lift {
+            transition-property: transform;
+            transition-duration: 0.3s;
+            transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateY(0);
+        }
+        .hover-lift:hover {
+            transform: translateY(-8px);
+        }
+        .message-box {
+            @apply fixed inset-0 flex items-center justify-center bg-gray-900 bg-opacity-75 z-50;
+        }
+        .message-box-content {
+            @apply bg-gray-800 rounded-lg p-6 max-w-sm w-full shadow-2xl border border-blue-600 transform scale-95 transition-transform duration-300;
+        }
+        .message-box-show {
+            transform: scale(1);
+        }
+        .hero-bg {
+            background-image: url('https://placehold.co/1920x1080/0d1117/fff?text=French+Hoops+Hero+Background');
+            background-size: cover;
+            background-position: center;
+        }
+    </style>
+</head>
+<body class="bg-gray-950 text-gray-100 antialiased">
+
+    <!-- Message Box (Hidden by Default) -->
+    <div id="message-box" class="message-box hidden">
+        <div class="message-box-content">
+            <h3 class="text-xl font-bold text-white mb-4">Notification</h3>
+            <p id="message-text" class="text-gray-300 mb-6">This is a message.</p>
+            <button onclick="hideMessage()" class="btn-primary w-full">OK</button>
+        </div>
+    </div>
+
+    <!-- Header & Navigation -->
+    <header class="bg-gray-900 bg-opacity-70 backdrop-blur-sm sticky top-0 z-40 shadow-lg">
+        <div class="container mx-auto flex flex-col items-center py-4 px-6 md:px-12">
+            <!-- Brand on its own line -->
+            <div class="w-full text-center mb-4">
+                <a href="#" class="text-3xl font-extrabold text-white tracking-tight">
+                    <span class="text-blue-500">French</span> Hoops
+                </a>
+            </div>
+            <!-- Navigation on a separate line for larger screens -->
+            <nav class="hidden md:flex space-x-8 text-lg">
+                <a href="#about" class="text-gray-300 hover:text-white transition-colors duration-200">About</a>
+                <a href="#pride" class="text-gray-300 hover:text-white transition-colors duration-200">Pride</a>
+                <a href="#news" class="text-gray-300 hover:text-white transition-colors duration-200">News</a>
+                <a href="#highlights" class="text-gray-300 hover:text-white transition-colors duration-200">Highlights</a>
+                <a href="#contact" class="text-gray-300 hover:text-white transition-colors duration-200">Contact</a>
+            </nav>
+            <!-- Mobile menu button -->
+            <button id="mobile-menu-btn" class="md:hidden absolute top-4 right-6 text-gray-400 hover:text-white">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+            </button>
+        </div>
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-gray-900 px-6 pb-4">
+            <nav class="flex flex-col space-y-4 text-center text-lg">
+                <a href="#about" class="block py-2 text-gray-300 hover:text-white transition-colors duration-200">About</a>
+                <a href="#pride" class="block py-2 text-gray-300 hover:text-white transition-colors duration-200">Pride</a>
+                <a href="#news" class="block py-2 text-gray-300 hover:text-white transition-colors duration-200">News</a>
+                <a href="#highlights" class="block py-2 text-gray-300 hover:text-white transition-colors duration-200">Highlights</a>
+                <a href="#contact" class="block py-2 text-gray-300 hover:text-white transition-colors duration-200">Contact</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="space-y-24 py-16">
+
+        <!-- Hero Section -->
+        <section class="container mx-auto text-center px-6 md:px-12">
+            <h1 class="text-5xl sm:text-6xl md:text-7xl font-extrabold leading-tight tracking-tight text-white mb-6 animate-fade-in">
+                France's Finest on the World's Stage
+                <span class="block text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-white to-red-500 animate-pulse-light">French Hoops</span>
+            </h1>
+            <p class="text-lg sm:text-xl text-gray-400 max-w-3xl mx-auto mb-8 animate-fade-in-up">
+                Celebrating the incredible talent of French basketball players representing their nation in the NBA and beyond.
+            </p>
+            <a href="#pride" class="btn-primary animate-fade-in-up-slow">Discover Their Impact</a>
+        </section>
+
+        <!-- About Us Section -->
+        <section id="about" class="container mx-auto px-6 md:px-12">
+            <h2 class="section-title">About French Hoops</h2>
+            <div class="card max-w-4xl mx-auto">
+                <p class="text-gray-300 leading-relaxed text-lg text-center">
+                    French Hoops is a tribute to the rising influence of French basketball. As more French players make their mark in the NBA, our mission is to provide a dedicated platform to follow their journeys, share their successes, and connect with fellow fans who share the same national pride. We are your go-to source for everything related to France's top basketball stars.
+                </p>
+            </div>
+        </section>
+
+        <!-- National Pride Section -->
+        <section id="pride" class="container mx-auto px-6 md:px-12">
+            <h2 class="section-title">The Pride of a Nation</h2>
+            <div class="card max-w-4xl mx-auto">
+                <p class="text-gray-300 leading-relaxed text-lg text-center">
+                    Being represented on the global basketball stage is more than just a game; it's a testament to the growth and passion of French basketball. Every dunk, three-pointer, and defensive stop from a French player in the NBA is a moment of collective pride, showcasing the spirit of determination and excellence. The success of players like Victor Wembanyama, Rudy Gobert, and others inspires a new generation and reinforces France's status as a basketball powerhouse. It's a source of national identity and a symbol of what can be achieved through hard work and talent.
+                </p>
+                <div class="mt-8 flex justify-center">
+                    <img src="https://placehold.co/600x400/083344/fff?text=French+Hoops+Pride" alt="A celebratory image representing French basketball national pride." class="rounded-xl shadow-lg border-2 border-blue-600">
+                </div>
+            </div>
+        </section>
+
+        <!-- News Section -->
+        <section id="news" class="container mx-auto px-6 md:px-12">
+            <h2 class="section-title">Latest French Basketball News</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- News Excerpt 1 -->
+                <div class="card hover-lift">
+                    <h3 class="text-xl font-semibold text-white mb-2">Wembanyama Named to All-Defensive First Team</h3>
+                    <p class="text-gray-400 text-sm mb-3">May 21, 2025</p>
+                    <p class="text-gray-300 leading-relaxed">
+                        Victor Wembanyama's stellar rookie season culminated in a well-deserved spot on the All-Defensive First Team. His impact on the court is undeniable, solidifying his role as a defensive anchor for his team.
+                    </p>
+                    <a href="#" class="text-blue-400 hover:underline text-sm mt-2 block">Read more &rarr;</a>
+                </div>
+                <!-- News Excerpt 2 -->
+                <div class="card hover-lift">
+                    <h3 class="text-xl font-semibold text-white mb-2">France's National Team Prepares for Olympics</h3>
+                    <p class="text-gray-400 text-sm mb-3">June 10, 2025</p>
+                    <p class="text-gray-300 leading-relaxed">
+                        With an incredible roster of NBA talent, the French national team has assembled to begin training camp for the upcoming Olympic Games. Hopes are high for a medal finish on home soil.
+                    </p>
+                    <a href="#" class="text-blue-400 hover:underline text-sm mt-2 block">Read more &rarr;</a>
+                </div>
+                <!-- News Excerpt 3 -->
+                <div class="card hover-lift">
+                    <h3 class="text-xl font-semibold text-white mb-2">Gobert Continues to Dominate the Paint</h3>
+                    <p class="text-gray-400 text-sm mb-3">June 5, 2025</p>
+                    <p class="text-gray-300 leading-relaxed">
+                        Three-time Defensive Player of the Year Rudy Gobert has been a force in the playoffs, anchoring his team's defense and leading them on a deep postseason run.
+                    </p>
+                    <a href="#" class="text-blue-400 hover:underline text-sm mt-2 block">Read more &rarr;</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Highlights Section -->
+        <section id="highlights" class="container mx-auto px-6 md:px-12">
+            <h2 class="section-title">Player Highlights</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="card text-center hover-lift">
+                    <div class="aspect-w-16 aspect-h-9 mb-4">
+                        <iframe class="w-full h-auto rounded-xl" src="https://www.youtube.com/embed/j_LpGz9rC38?si=s5s8pB8dG8X51Q8K" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                    </div>
+                    <h3 class="text-xl font-semibold text-white">Wembanyama's Top Plays</h3>
+                    <p class="text-gray-400">A compilation of Victor's most incredible blocks and dunks.</p>
+                </div>
+                <div class="card text-center hover-lift">
+                    <div class="aspect-w-16 aspect-h-9 mb-4">
+                        <iframe class="w-full h-auto rounded-xl" src="https://www.youtube.com/embed/J6u45hYmXG8?si=t5v7s8iM7pT0eK8Y" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                    </div>
+                    <h3 class="text-xl font-semibold text-white">Gobert's Defensive Dominance</h3>
+                    <p class="text-gray-400">Highlights showcasing the Gobert's impact on defense.</p>
+                </div>
+                <div class="card text-center hover-lift">
+                    <div class="aspect-w-16 aspect-h-9 mb-4">
+                        <iframe class="w-full h-auto rounded-xl" src="https://www.youtube.com/embed/j6rR6V6X-2M?si=e8q2o3wT7oT9yH0u" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                    </div>
+                    <h3 class="text-xl font-semibold text-white">French National Team Highlights</h3>
+                    <p class="text-gray-400">Best moments from the French National Team's recent games.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Contact Us Section -->
+        <section id="contact" class="container mx-auto px-6 md:px-12">
+            <h2 class="section-title">Contact Us</h2>
+            <div class="card max-w-2xl mx-auto">
+                <form id="contact-form" onsubmit="handleContact(event)" class="space-y-6">
+                    <div>
+                        <label for="contact-name" class="block text-sm font-medium text-gray-300 mb-1">Your Name</label>
+                        <input type="text" id="contact-name" name="contact-name" required class="w-full p-3 bg-gray-800 rounded-md border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                    </div>
+                    <div>
+                        <label for="contact-email" class="block text-sm font-medium text-gray-300 mb-1">Your Email</label>
+                        <input type="email" id="contact-email" name="contact-email" required class="w-full p-3 bg-gray-800 rounded-md border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                    </div>
+                    <div>
+                        <label for="contact-message" class="block text-sm font-medium text-gray-300 mb-1">Your Message</label>
+                        <textarea id="contact-message" name="contact-message" rows="5" required class="w-full p-3 bg-gray-800 rounded-md border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-600"></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary w-full">Send Message</button>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 py-8 mt-16 border-t border-gray-800">
+        <div class="container mx-auto px-6 md:px-12 text-center text-sm text-gray-400">
+            <p>&copy; 2025 French Hoops. All rights reserved.</p>
+            <p class="mt-2">Made with pride for the French basketball community.</p>
+        </div>
+    </footer>
+
+    <script>
+        // JS for Mobile Menu Toggle
+        document.getElementById('mobile-menu-btn').addEventListener('click', function() {
+            const menu = document.getElementById('mobile-menu');
+            menu.classList.toggle('hidden');
+        });
+
+        // Handle form submissions (simulated)
+        function handleContact(event) {
+            event.preventDefault();
+            showMessage('Your message has been sent. We will get back to you soon!');
+            document.getElementById('contact-form').reset();
+        }
+
+        // Custom message box functions
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-text');
+        const messageBoxContent = messageBox.querySelector('.message-box-content');
+
+        function showMessage(text) {
+            messageText.textContent = text;
+            messageBox.classList.remove('hidden');
+            setTimeout(() => {
+                messageBoxContent.classList.add('message-box-show');
+            }, 10); // Small delay for CSS transition
+        }
+
+        function hideMessage() {
+            messageBoxContent.classList.remove('message-box-show');
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 300); // Wait for transition to finish before hiding
+        }
+    </script>
+</body>
+</html>
+

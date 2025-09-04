@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  nginx-site:
+    image: nginx:alpine
+    container_name: nginx-site
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./docker/nginx/html:/usr/share/nginx/html:ro
+      - ./docker/configs/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    environment:
+      - NGINX_HOST=localhost
+    labels:
+      - "traefik.enable=false"
+    networks:
+      - hosting-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  apache-site:
+    image: httpd:alpine
+    container_name: apache-site
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    volumes:
+      - ./docker/apache/html:/usr/local/apache2/htdocs:ro
+      - ./docker/configs/apache/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
+    networks:
+      - hosting-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  caddy-site:
+    image: caddy:alpine
+    container_name: caddy-site
+    restart: unless-stopped
+    ports:
+      - "8082:80"
+    volumes:
+      - ./docker/caddy/html:/usr/share/caddy:ro
+      - ./docker/configs/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      - hosting-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  hosting-network:
+    driver: bridge
+    name: hosting-network

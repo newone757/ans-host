@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SonicLab</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --yellow: #fde047;
+            --black: #000;
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: var(--black);
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .animated-pulse {
+            animation: pulse-ring 2s infinite cubic-bezier(0.2, 0, 0.8, 1),
+                       pulse-dot 2s infinite cubic-bezier(0.2, 0, 0.8, 1);
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.3);
+                opacity: 0.9;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 0;
+            }
+        }
+
+        @keyframes pulse-dot {
+            0% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.1);
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        .icon-pulse {
+            animation: icon-pulse 2s infinite;
+        }
+
+        @keyframes icon-pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .skew-hover {
+            transition: transform 0.3s ease-in-out;
+        }
+
+        .skew-hover:hover {
+            transform: skew(-5deg);
+        }
+
+        .wave-background {
+            background: radial-gradient(circle, rgba(253, 224, 71, 0.1) 0%, transparent 70%);
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+    </style>
+</head>
+<body class="bg-black text-white flex flex-col items-center justify-center p-4 relative">
+
+    <!-- Background visual element -->
+    <div class="wave-background"></div>
+
+    <!-- Main Content Area -->
+    <main class="w-full flex-1 flex flex-col items-center justify-center relative z-10">
+        <div class="text-center">
+            <h1 class="text-6xl md:text-8xl font-bold tracking-tight text-yellow-300">
+                SONICLAB
+            </h1>
+            <p class="mt-4 text-xl md:text-2xl font-light max-w-lg mx-auto">
+                Discover the next generation of sound. Intuitive tools for the modern producer.
+            </p>
+        </div>
+
+        <!-- Central interactive element -->
+        <div class="mt-12 relative w-48 h-48 md:w-64 md:h-64 flex items-center justify-center">
+            <!-- Pulsing outer rings -->
+            <div class="absolute w-full h-full rounded-full bg-yellow-300/40 animated-pulse"></div>
+            <div class="absolute w-40 h-40 md:w-56 md:h-56 rounded-full bg-yellow-300/60 animated-pulse" style="animation-delay: 1s;"></div>
+            
+            <!-- Inner core with icon -->
+            <button class="relative w-28 h-28 md:w-36 md:h-36 bg-yellow-300 text-black rounded-full flex items-center justify-center cursor-pointer transition-all duration-300 hover:scale-105 shadow-lg" onclick="playEffect()">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-16 h-16 md:w-20 md:h-20 fill-current icon-pulse" viewBox="0 0 24 24">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>
+                </svg>
+            </button>
+        </div>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 z-20 flex justify-around items-center bg-black p-4 border-t border-yellow-300/20">
+        <a href="#" class="flex flex-col items-center p-2 rounded-xl text-xs md:text-base transition-colors duration-300 text-yellow-300 hover:text-white skew-hover">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 md:w-8 md:h-8 mb-1 fill-current" viewBox="0 0 24 24"><path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.232l7.108 3.554-7.108 3.554-7.108-3.554L12 4.232zM4 9.948L11 13.4V20l-7-3.552V9.948zm9 10.052V13.4l7-3.452v6.5L13 20z"/></svg>
+            <span class="font-bold">Dashboard</span>
+        </a>
+        <a href="#" class="flex flex-col items-center p-2 rounded-xl text-xs md:text-base transition-colors duration-300 text-gray-400 hover:text-white skew-hover">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 md:w-8 md:h-8 mb-1 fill-current" viewBox="0 0 24 24"><path d="M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10zm-1-10V8h2v4h4v2h-4v4h-2v-4H7v-2h4z"/></svg>
+            <span class="font-bold">Projects</span>
+        </a>
+        <a href="#" class="flex flex-col items-center p-2 rounded-xl text-xs md:text-base transition-colors duration-300 text-gray-400 hover:text-white skew-hover">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 md:w-8 md:h-8 mb-1 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-2-8v-4h4v4h-4zm0 2h4v4h-4v-4z"/></svg>
+            <span class="font-bold">Library</span>
+        </a>
+        <a href="#" class="flex flex-col items-center p-2 rounded-xl text-xs md:text-base transition-colors duration-300 text-gray-400 hover:text-white skew-hover">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 md:w-8 md:h-8 mb-1 fill-current" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v-2h-2v2zm0-4h2V7h-2v6z"/></svg>
+            <span class="font-bold">Settings</span>
+        </a>
+    </nav>
+
+    <script>
+        // Simple function to simulate a sound effect
+        function playEffect() {
+            console.log("Play effect clicked!");
+            // Placeholder for a real sound effect
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(440, audioCtx.currentTime); // value in hertz
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.1); // stop after 0.1 seconds
+        }
+    </script>
+</body>
+</html>
+
